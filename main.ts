@@ -15,6 +15,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSyn
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { boardIssue, buildRadar, dataScript, parseSnapshot } from './lib/model.ts';
+import { momentumDigest, momentumLine } from './lib/momentum.ts';
 import { buildDossier } from './vendor/makefun-board.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -83,8 +84,14 @@ for (const name of shots) {
 // The dossier is written last: the scorer rebuilds it from this /output and compares bytes.
 writeFileSync(join(out, 'dossier.json'), buildDossier(out, { text_max_bytes: TEXT_MAX_BYTES, screenshots: SCREENSHOT_CAPS, dashboard: { max_files: 400, max_bytes: 4_194_304 } }));
 
+// The momentum read of the funnel itself: how the snapshot narrows from every
+// protocol seen, through the watchlist, to the rows the board finally scores.
+const funnel = [snapshot.protocols.length, snapshot.watchlist.length, board.length, radar.early_size, radar.live_size];
+const funnelDigest = momentumDigest(funnel.map((value, i) => ({ at: i * 86_400_000, value })));
+
 process.stdout.write(
   `token radar: ${snapshot.protocols.length} protocols, ${snapshot.watchlist.length} on the watchlist, ${board.length} rows scored (${radar.early_size} early, ${radar.live_size} live set aside)\n` +
     `token radar: calibration: global multiple ${radar.calibration.global_multiple} from ${radar.calibration.global_n} live protocols, ${radar.calibration.categories.length} category multiples\n` +
+    `token radar: ${momentumLine('funnel', funnelDigest)}\n` +
     `token radar: wrote ${join(out, 'board.json')}, ${join(out, 'data.js')}, ${join(out, 'dashboard')} (3 files), ${join(out, 'screenshots')} (${shots.length} images) and ${join(out, 'dossier.json')}\n`,
 );
